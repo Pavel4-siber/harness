@@ -4,6 +4,17 @@ spring:
   ai:
     ollama:
       base-url: http://localhost:11431
+    mcp:
+      client:
+        # Запустите mcp-server (порт 8090) до harness. Чтобы работать без него: MCP_CLIENT_ENABLED=false
+        enabled: ${MCP_CLIENT_ENABLED:true}
+        type: SYNC
+        request-timeout: 30s
+        streamable-http:
+          connections:
+            learning:
+              url: ${MCP_SERVER_URL:http://localhost:8090}
+              endpoint: /mcp
   mvc:
     async:
       request-timeout: 15m
@@ -15,6 +26,6 @@ app:
     conversation-ttl: PT60M
     timezone: Europe/Moscow
     default-model: qwen3.5:4b
-    default-num-predict: 512
+    default-num-predict: 1024
     default-temperature: 0.2
     default-system-prompt: "You are a helpful assistant."
