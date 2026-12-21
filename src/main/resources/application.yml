@@ -1,6 +1,14 @@
 spring:
   application:
     name: harness
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:postgresql://localhost:5332/harness-db
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+
   ai:
     ollama:
       base-url: http://localhost:11431
@@ -15,6 +23,11 @@ spring:
             learning:
               url: ${MCP_SERVER_URL:http://localhost:8090}
               endpoint: /mcp
+    chat:
+      memory:
+        repository:
+          jdbc:
+            initialize-schema: always
   mvc:
     async:
       request-timeout: 15m
@@ -29,3 +42,8 @@ app:
     default-num-predict: 1024
     default-temperature: 0.2
     default-system-prompt: "You are a helpful assistant."
+
+management:
+  endpoint:
+    health:
+      show-details: always
