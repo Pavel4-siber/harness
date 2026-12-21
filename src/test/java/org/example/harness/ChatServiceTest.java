@@ -194,6 +194,8 @@ class ChatServiceTest {
     void shouldTrimHistoryWhenLimitExceeded() {
 
         when(props.getMaxHistoryTurns()).thenReturn(2);
+        // окно ChatMemory фиксируется при создании сервиса — пересоздаём его с новым лимитом
+        chatService = new ChatService(chatModel, props);
 
         List<Prompt> prompts = new ArrayList<>();
 
@@ -319,6 +321,8 @@ class ChatServiceTest {
     void shouldLimitConversationHistory() {
 
         when(props.getMaxHistoryTurns()).thenReturn(2);
+        // окно ChatMemory фиксируется при создании сервиса — пересоздаём его с новым лимитом
+        chatService = new ChatService(chatModel, props);
 
         List<Prompt> prompts = new ArrayList<>();
 

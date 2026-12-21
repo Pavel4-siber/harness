@@ -5,6 +5,9 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Ticker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
+import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -27,7 +30,6 @@ import reactor.core.scheduler.Schedulers;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -48,6 +50,7 @@ public class ChatService {
     private final Cache<String, Conversation> conversations;
     private final List<ToolCallbackProvider> toolProviders;
     private final ToolCallingManager toolCallingManager;
+    private final ChatMemory chatMemory;
 
     public ChatService(OllamaChatModel chatModel, ChatProperties props) {
         this(chatModel, props, List.of(), null);
@@ -80,14 +83,20 @@ public class ChatService {
         this.props = props;
         this.zone = ZoneId.of(props.getTimezone());
 
+        // История диалогов живёт в ChatMemory: окно из последних N сообщений (пары вопрос-ответ * 2)
+        this.chatMemory = MessageWindowChatMemory.builder()
+                .chatMemoryRepository(new InMemoryChatMemoryRepository())
+                .maxMessages(props.getMaxHistoryTurns() * 2)
+                .build();
+
         this.conversations = Caffeine.newBuilder()
                 .maximumSize(props.getMaxConversations())
                 .expireAfterAccess(props.getConversationTtl())
                 .ticker(Ticker.systemTicker())
+                // Диалог вытеснен по TTL/размеру — чистим и его историю в ChatMemory
                 .removalListener((id, conversation, cause) -> {
-                    Conversation conv = (Conversation) conversation;
-                    if (conversation != null) {
-                        conv.clearHistory();
+                    if (id != null) {
+                        this.chatMemory.clear((String) id);
                     }
                 })
                 .build();
@@ -102,7 +111,7 @@ public class ChatService {
             AtomicReference<ChatResponse> lastResponse = new AtomicReference<>();
             StringBuilder fullAnswer = new StringBuilder();
 
-            Prompt prompt = buildPrompt(conversation, userMessage);
+            Prompt prompt = buildPrompt(conversationId, userMessage);
 
             Flux<String> chunks;
             try {
@@ -143,9 +152,9 @@ public class ChatService {
                         logUsage(
                                 conversationId,
                                 usage.get(),
-                                conversation.history.size()
+                                chatMemory.get(conversationId).size()
                         );
-                        remember(conversation, userMessage, fullAnswer.toString());
+                        remember(conversationId, userMessage, fullAnswer.toString());
                     })
 
                     .onErrorMap(error ->
@@ -198,11 +207,11 @@ public class ChatService {
         return Flux.just(text);
     }
 
-    private Prompt buildPrompt(Conversation conversation, String userMessage) {
+    private Prompt buildPrompt(String conversationId, String userMessage) {
         List<Message> promptMessages = new ArrayList<>();
 
         promptMessages.add(new SystemMessage(buildSystemPrompt()));
-        promptMessages.addAll(conversation.history);
+        promptMessages.addAll(chatMemory.get(conversationId));
         promptMessages.add(new SystemMessage(buildTimeContext()));
         promptMessages.add(new UserMessage(userMessage));
 
@@ -237,20 +246,10 @@ public class ChatService {
         }
     }
 
-    private void remember(Conversation conversation, String userMessage, String assistantMessage) {
-        conversation.history.addLast(new UserMessage(userMessage));
-        conversation.history.addLast(new AssistantMessage(assistantMessage));
-        trimHistory(conversation.history);
-    }
-
-    private void trimHistory(ArrayDeque<Message> history) {
-        int maxMessages = props.getMaxHistoryTurns() * 2;
-        while (history.size() > maxMessages) {
-            Message oldest = history.pollFirst();
-            if (oldest instanceof UserMessage) {
-                history.pollFirst();
-            }
-        }
+    private void remember(String conversationId, String userMessage, String assistantMessage) {
+        chatMemory.add(conversationId, List.of(
+                new UserMessage(userMessage),
+                new AssistantMessage(assistantMessage)));
     }
 
     private String buildSystemPrompt() {
@@ -277,10 +276,8 @@ public class ChatService {
         return text == null ? "" : text;
     }
 
+    /** Теперь только замок диалога: история хранится в ChatMemory. */
     private static final class Conversation {
-        private final ArrayDeque<Message> history = new ArrayDeque<>();
         private final Semaphore lock = new Semaphore(1);
-        void clearHistory()
-        { history.clear(); }
     }
 }
