@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
+import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepository;
+import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepositoryDialect;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -53,21 +55,23 @@ public class ChatService {
     private final ChatMemory chatMemory;
 
     public ChatService(OllamaChatModel chatModel, ChatProperties props) {
-        this(chatModel, props, List.of(), null);
+        this(chatModel, props, List.of(), null, null);
     }
 
     @Autowired
     public ChatService(OllamaChatModel chatModel,
                        ChatProperties props,
                        ObjectProvider<ToolCallbackProvider> toolProviders,
-                       ObjectProvider<ToolCallingManager> toolCallingManager) {
-        this(chatModel, props, toolProviders.orderedStream().toList(), toolCallingManager.getIfAvailable());
+                       ObjectProvider<ToolCallingManager> toolCallingManager,
+                       JdbcChatMemoryRepository jdbcChatMemoryRepository) {
+        this(chatModel, props, toolProviders.orderedStream().toList(), toolCallingManager.getIfAvailable(), jdbcChatMemoryRepository);
     }
 
     ChatService(OllamaChatModel chatModel,
                 ChatProperties props,
                 List<ToolCallbackProvider> toolProviders,
-                ToolCallingManager toolCallingManager) {
+                ToolCallingManager toolCallingManager,
+                JdbcChatMemoryRepository jdbcChatMemoryRepository) {
         this.toolProviders = toolProviders;
         this.toolCallingManager = toolCallingManager;
 
@@ -85,7 +89,7 @@ public class ChatService {
 
         // История диалогов живёт в ChatMemory: окно из последних N сообщений (пары вопрос-ответ * 2)
         this.chatMemory = MessageWindowChatMemory.builder()
-                .chatMemoryRepository(new InMemoryChatMemoryRepository())
+                .chatMemoryRepository(jdbcChatMemoryRepository)
                 .maxMessages(props.getMaxHistoryTurns() * 2)
                 .build();
 
