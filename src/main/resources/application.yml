@@ -43,7 +43,7 @@ app:
     default-temperature: 0.2
     default-system-prompt: "You are a helpful assistant."
     cleanup:
-      enable: true
+      enabled: true
       interval: PT10M
       interval-delay: PT1M
 

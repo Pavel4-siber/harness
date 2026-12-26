@@ -71,7 +71,7 @@ public class ChatService {
                 ChatProperties props,
                 List<ToolCallbackProvider> toolProviders,
                 ToolCallingManager toolCallingManager,
-                ChatMemoryRepository ChatMemoryRepository) {
+                ChatMemoryRepository chatMemoryRepository) {
         this.toolProviders = toolProviders;
         this.toolCallingManager = toolCallingManager;
 
@@ -89,7 +89,7 @@ public class ChatService {
 
         // История диалогов живёт в ChatMemory: окно из последних N сообщений (пары вопрос-ответ * 2)
         this.chatMemory = MessageWindowChatMemory.builder()
-                .chatMemoryRepository(ChatMemoryRepository)
+                .chatMemoryRepository(chatMemoryRepository)
                 .maxMessages(props.getMaxHistoryTurns() * 2)
                 .build();
 
