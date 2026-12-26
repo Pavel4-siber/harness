@@ -6,10 +6,10 @@ import com.github.benmanes.caffeine.cache.Ticker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepository;
-import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepositoryDialect;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -55,7 +55,7 @@ public class ChatService {
     private final ChatMemory chatMemory;
 
     public ChatService(OllamaChatModel chatModel, ChatProperties props) {
-        this(chatModel, props, List.of(), null, null);
+        this(chatModel, props, List.of(), null, new InMemoryChatMemoryRepository());
     }
 
     @Autowired
@@ -71,7 +71,7 @@ public class ChatService {
                 ChatProperties props,
                 List<ToolCallbackProvider> toolProviders,
                 ToolCallingManager toolCallingManager,
-                JdbcChatMemoryRepository jdbcChatMemoryRepository) {
+                ChatMemoryRepository ChatMemoryRepository) {
         this.toolProviders = toolProviders;
         this.toolCallingManager = toolCallingManager;
 
@@ -89,7 +89,7 @@ public class ChatService {
 
         // История диалогов живёт в ChatMemory: окно из последних N сообщений (пары вопрос-ответ * 2)
         this.chatMemory = MessageWindowChatMemory.builder()
-                .chatMemoryRepository(jdbcChatMemoryRepository)
+                .chatMemoryRepository(ChatMemoryRepository)
                 .maxMessages(props.getMaxHistoryTurns() * 2)
                 .build();
 

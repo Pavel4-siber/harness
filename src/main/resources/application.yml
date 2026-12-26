@@ -42,6 +42,10 @@ app:
     default-num-predict: 1024
     default-temperature: 0.2
     default-system-prompt: "You are a helpful assistant."
+    cleanup:
+      enable: true
+      interval: PT10M
+      interval-delay: PT1M
 
 management:
   endpoint:
